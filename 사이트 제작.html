@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>자취생 생존 계산기</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* 기본 스타일 초기화 및 폰트 설정 */
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Malgun Gothic', sans-serif; background-color: #f4f7f6; color: #333; line-height: 1.6; }
+        
+        /* 헤더 영역 */
+        header { background-color: #1a73e8; color: white; padding: 20px; text-align: center; }
+        header nav { margin-top: 15px; font-size: 15px; }
+        header nav a { color: rgba(255,255,255,0.8); text-decoration: none; margin: 0 10px; font-weight: bold; cursor: pointer; transition: color 0.3s; }
+        header nav a:hover, header nav a.active { color: white; text-decoration: underline; }
+        
+        /* 탭 콘텐츠 기본 숨김 처리 */
+        .tab-content { display: none; }
+        
+        /* ==== [Home] 메인 화면 스타일 ==== */
+        .home-container { max-width: 800px; margin: 50px auto; text-align: center; background: white; padding: 40px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        .home-image { width: 100%; max-width: 500px; border-radius: 12px; margin-bottom: 25px; object-fit: cover; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .home-title { font-size: 24px; color: #1a73e8; }
+
+        /* ==== [시뮬레이터] 컨테이너 스타일 ==== */
+        .simulator-container { max-width: 1000px; margin: 30px auto; gap: 20px; padding: 0 20px; }
+        .left-panel { flex: 1; background: white; padding: 25px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; font-weight: bold; margin-bottom: 8px; font-size: 14px; }
+        .form-group select, .form-group input[type="number"] { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 4px; font-size: 15px; outline: none; }
+        .form-group input[type="number"]:focus { border-color: #1a73e8; }
+        .calc-btn { width: 100%; padding: 15px; background-color: #1a73e8; color: white; border: none; border-radius: 4px; font-size: 16px; font-weight: bold; cursor: pointer; transition: background 0.3s; }
+        .calc-btn:hover { background-color: #1557b0; }
+        
+        .right-panel { flex: 1.5; background: white; padding: 25px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .result-title { color: #d93025; margin-bottom: 15px; font-size: 18px; }
+        .chart-container { width: 100%; height: 250px; background-color: #e8f0fe; margin-bottom: 20px; border-radius: 4px; padding: 10px; }
+        
+        .card-container { display: flex; gap: 15px; flex-wrap: wrap; }
+        .card { flex: 1; min-width: 200px; background: #f8f9fa; border: 1px solid #ddd; border-radius: 4px; padding: 15px; }
+        .card h4 { font-size: 13px; color: #555; margin-bottom: 8px; }
+        .card p { font-size: 14px; font-weight: bold; margin-bottom: 5px; }
+        .card a { font-size: 12px; color: #1a73e8; text-decoration: none; font-weight: bold; display: inline-block; margin-top: 10px; }
+
+        /* ==== [레시피 추천] 컨테이너 스타일 ==== */
+        .recipe-container { max-width: 600px; margin: 50px auto; text-align: center; background: white; padding: 40px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        .recipe-card { background: #fff9e6; border: 2px dashed #fbbc04; border-radius: 12px; padding: 30px; margin: 20px 0; }
+        .recipe-title { font-size: 22px; color: #d93025; font-weight: bold; margin-bottom: 10px; }
+        .recipe-info { font-size: 15px; color: #555; margin-bottom: 20px; }
+        .recipe-link { display: inline-block; padding: 10px 20px; background-color: #fbbc04; color: #333; text-decoration: none; border-radius: 30px; font-weight: bold; }
+        .refresh-btn { margin-top: 20px; padding: 10px 20px; background-color: #34a853; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        
+        /* ==== [최저가 마켓] 컨테이너 스타일 ==== */
+        .market-container { max-width: 800px; margin: 50px auto; background: white; padding: 40px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        .search-box { display: flex; gap: 10px; justify-content: center; margin-bottom: 30px; }
+        .search-box input { width: 70%; padding: 15px; font-size: 16px; border: 2px solid #1a73e8; border-radius: 4px; outline: none; }
+        .search-box button { padding: 15px 30px; font-size: 16px; background-color: #1a73e8; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .loading-text { color: #1a73e8; font-weight: bold; display: none; margin-bottom: 20px; font-size: 16px; text-align: center; }
+        #searchResultArea { display: none; }
+        
+        .danawa-list { display: flex; flex-direction: column; gap: 20px; }
+        .danawa-item { display: flex; border: 1px solid #ddd; padding: 20px; border-radius: 4px; background: #fff; align-items: stretch; }
+        .danawa-thumb { width: 120px; height: 120px; background: #f4f7f6; margin-right: 20px; display: flex; align-items: center; justify-content: center; color: #999; font-size: 12px; border: 1px solid #eee; }
+        .danawa-info { flex: 1.5; border-right: 1px dashed #ddd; padding-right: 20px; display: flex; flex-direction: column; justify-content: center; }
+        .danawa-title { font-size: 18px; font-weight: bold; color: #1a73e8; margin-bottom: 8px; line-height: 1.3; }
+        .danawa-spec { font-size: 13px; color: #666; line-height: 1.5; }
+        .danawa-prices { flex: 1; padding-left: 20px; display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+        .price-row { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+        .price-row .mall-name { font-weight: bold; color: #555; }
+        .price-row .price { font-weight: bold; color: #d93025; font-size: 16px; }
+        .buy-btn { padding: 6px 12px; background: #34a853; color: #fff; text-decoration: none; border-radius: 4px; font-size: 12px; font-weight: bold; }
+
+        /* ==== [커뮤니티] 컨테이너 스타일 ==== */
+        .community-container { max-width: 800px; margin: 50px auto; background: white; padding: 40px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        .post-form-box { background: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 30px; border: 1px solid #ddd; }
+        .post-inputs { display: flex; gap: 10px; margin-bottom: 10px; }
+        .post-inputs input { padding: 10px; border: 1px solid #ccc; border-radius: 4px; outline: none; }
+        .post-textarea { width: 100%; height: 80px; padding: 10px; border: 1px solid #ccc; border-radius: 4px; resize: none; outline: none; font-family: inherit; margin-bottom: 10px; }
+        .post-submit-btn { padding: 10px 20px; background-color: #1a73e8; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; float: right; }
+        .post-submit-btn:hover { background-color: #1557b0; }
+        .clearfix::after { content: ""; clear: both; display: table; }
+
+        .post-list { display: flex; flex-direction: column; gap: 15px; }
+        .post-item { border: 1px solid #eee; border-radius: 8px; padding: 20px; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.02); }
+        .post-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 14px; color: #666; border-bottom: 1px solid #f0f0f0; padding-bottom: 10px; }
+        .post-author { font-weight: bold; color: #1a73e8; }
+        .delete-btn { background: #ff4d4f; color: white; border: none; border-radius: 4px; padding: 4px 10px; cursor: pointer; font-size: 12px; font-weight: bold; }
+        .delete-btn:hover { background: #d9363e; }
+        
+        .post-body { font-size: 15px; color: #333; margin-bottom: 15px; white-space: pre-wrap; }
+        .comment-section { background: #f8f9fa; padding: 15px; border-radius: 6px; }
+        .comment-list { margin-bottom: 15px; }
+        .comment-item { font-size: 13px; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px dashed #ddd; }
+        .comment-item:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+        .comment-author { font-weight: bold; color: #555; margin-right: 5px; }
+        
+        .comment-form { display: flex; gap: 5px; align-items: center; }
+        .comment-form input { padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 12px; outline: none; }
+        .comment-form input[type="text"]:first-child { width: 20%; }
+        .comment-form input[type="text"]:nth-child(2) { flex: 1; }
+        .comment-btn { padding: 8px 15px; background: #34a853; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold; }
+        .comment-btn:hover { background: #2b8c46; }
+        .empty-message { text-align: center; color: #999; padding: 30px; font-size: 15px; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>🏠 자취생 생존 계산기</h1>
+        <nav>
+            <a id="nav-home" class="active" onclick="showTab('home')">Home</a> | 
+            <a id="nav-simulator" onclick="showTab('simulator')">시뮬레이터</a> | 
+            <a id="nav-recipe" onclick="showTab('recipe')">레시피 추천</a> | 
+            <a id="nav-market" onclick="showTab('market')">최저가 마켓</a> |
+            <a id="nav-community" onclick="showTab('community')">커뮤니티</a>
+        </nav>
+    </header>
+
+    <div id="homeTab" class="tab-content" style="display: block;">
+        <div class="home-container">
+            <img src="https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80" alt="포근한 자취방 이미지" class="home-image">
+            <h2 class="home-title">스마트한 홀로서기를 응원합니다! 👏</h2>
+        </div>
+    </div>
+
+    <div id="simulatorTab" class="tab-content simulator-container">
+        <div class="left-panel">
+            <h3 style="color: #1a73e8; margin-bottom: 20px;">📊 가성비 시뮬레이터</h3>
+            <div class="form-group">
+                <label for="itemSelect">고민되는 항목 선택</label>
+                <select id="itemSelect" onchange="updateInputUI()">
+                    <option value="rice">🍚 전기밥솥 구매 vs 햇반 정기배송</option>
+                    <option value="water">💧 정수기 렌탈 vs 생수 배달</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label id="dynamicLabel" for="freqInput">1주일 기준 집에서 먹는 끼니 (회)</label>
+                <input type="number" id="freqInput" min="1" max="50" value="7" placeholder="숫자를 입력하세요">
+            </div>
+            <button class="calc-btn" onclick="calculate()">결과 분석하기</button>
+        </div>
+
+        <div class="right-panel">
+            <h3 id="resultText" class="result-title">💡 분석 결과: 버튼을 눌러주세요!</h3>
+            <div class="chart-container">
+                <canvas id="resultChart"></canvas>
+            </div>
+            <div class="card-container">
+                <div class="card">
+                    <h4 style="color: #ea4335;">AI 실시간 최저가 연동</h4>
+                    <p id="apiItem">[쇼핑몰] 1인용 미니 전기밥솥</p>
+                    <p style="font-size: 12px; font-weight: normal;">34,500원</p>
+                    <a href="#" onclick="showTab('market')">직접 검색하러 가기 ↗</a>
+                </div>
+                <div class="card">
+                    <h4 style="color: #34a853;">맞춤형 레시피 연동</h4>
+                    <p id="recipeItem">남은 밥으로 뚝딱! 계란 볶음밥</p>
+                    <p style="font-size: 12px; font-weight: normal;">난이도: 하 / 10분</p>
+                    <a href="#" onclick="showTab('recipe')">레시피 보기 ↗</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="recipeTab" class="tab-content">
+        <div class="recipe-container">
+            <h2 style="color: #1a73e8;">🍳 오늘의 랜덤 자취 한끼 추천</h2>
+            <div class="recipe-card">
+                <h3 id="randomRecipeTitle" class="recipe-title">로딩 중...</h3>
+                <p id="randomRecipeInfo" class="recipe-info">-</p>
+                <a id="randomRecipeLink" href="#" target="_blank" class="recipe-link">만개의 레시피에서 자세히 보기 ↗</a>
+            </div>
+            <button class="refresh-btn" onclick="getRandomRecipe()">🔄 다른 메뉴 추천받기</button>
+        </div>
+    </div>
+
+    <div id="marketTab" class="tab-content">
+        <div class="market-container">
+            <h2 style="color: #1a73e8; text-align: center; margin-bottom: 25px;">
+                🛒 AI 가격비교 검색 <span style="color: #d93025; font-size: 16px; font-weight: normal;">(※구현실패※)</span>
+            </h2>
+            <div class="search-box">
+                <input type="text" id="searchInput" placeholder="검색어를 입력하세요 (예: 1인용 전기밥솥)" onkeypress="handleKeyPress(event)">
+                <button onclick="searchPrice()">가격비교</button>
+            </div>
+            <p id="loadingText" class="loading-text">🤖 가격비교 데이터를 수집하고 있습니다...</p>
+            <div id="searchResultArea">
+                <h3 style="margin-bottom: 15px; color: #333; font-size: 16px;" id="resultKeyword"></h3>
+                <div class="danawa-list" id="mockResultList"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="communityTab" class="tab-content">
+        <div class="community-container">
+            <h2 style="color: #1a73e8; margin-bottom: 10px;">💬 자취생 커뮤니티</h2>
+            <p style="color: #555; margin-bottom: 25px;">회원가입 없이 닉네임과 비밀번호(4자리)만으로 꿀팁과 고민을 나눠보세요!</p>
+
+            <div class="post-form-box clearfix">
+                <div class="post-inputs">
+                    <input type="text" id="newPostAuthor" placeholder="닉네임 (예: 프로자취러)" style="width: 50%;">
+                    <input type="password" id="newPostPw" placeholder="비밀번호 4자리" maxlength="4" style="width: 50%;">
+                </div>
+                <textarea id="newPostContent" class="post-textarea" placeholder="자유롭게 이야기를 남겨주세요!"></textarea>
+                <button class="post-submit-btn" onclick="addNewPost()">✏️ 글 등록하기</button>
+            </div>
+
+            <div id="communityBoard" class="post-list">
+                </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 탭 전환 로직 ---
+        function showTab(tabName) {
+            document.getElementById('homeTab').style.display = 'none';
+            document.getElementById('simulatorTab').style.display = 'none';
+            document.getElementById('recipeTab').style.display = 'none';
+            document.getElementById('marketTab').style.display = 'none';
+            document.getElementById('communityTab').style.display = 'none';
+            
+            document.getElementById('nav-home').classList.remove('active');
+            document.getElementById('nav-simulator').classList.remove('active');
+            document.getElementById('nav-recipe').classList.remove('active');
+            document.getElementById('nav-market').classList.remove('active');
+            document.getElementById('nav-community').classList.remove('active');
+            
+            if(tabName === 'home') {
+                document.getElementById('homeTab').style.display = 'block';
+                document.getElementById('nav-home').classList.add('active');
+            } else if(tabName === 'simulator') {
+                document.getElementById('simulatorTab').style.display = 'flex';
+                document.getElementById('nav-simulator').classList.add('active');
+                calculate(); 
+            } else if(tabName === 'recipe') {
+                document.getElementById('recipeTab').style.display = 'block';
+                document.getElementById('nav-recipe').classList.add('active');
+                getRandomRecipe(); 
+            } else if(tabName === 'market') {
+                document.getElementById('marketTab').style.display = 'block';
+                document.getElementById('nav-market').classList.add('active');
+            } else if(tabName === 'community') {
+                document.getElementById('communityTab').style.display = 'block';
+                document.getElementById('nav-community').classList.add('active');
+                renderBoard(); 
+            }
+        }
+
+        // --- 커뮤니티 로직 (비밀번호 삭제 기능 추가 / 초기화) ---
+        let communityPosts = []; // 초기 데이터를 비워 빈 상태로 시작
+        let postIdCounter = 1;
+
+        function renderBoard() {
+            const board = document.getElementById('communityBoard');
+            board.innerHTML = '';
+
+            if (communityPosts.length === 0) {
+                board.innerHTML = '<div class="empty-message">첫 번째 글의 주인공이 되어보세요! 😎</div>';
+                return;
+            }
+
+            communityPosts.forEach(post => {
+                let commentsHtml = '';
+                if (post.comments.length > 0) {
+                    commentsHtml = post.comments.map(c => 
+                        `<div class="comment-item">
+                            <span class="comment-author">${c.author}</span> ${c.content}
+                        </div>`
+                    ).join('');
+                } else {
+                    commentsHtml = `<div class="comment-item" style="color: #999;">댓글이 없습니다.</div>`;
+                }
+
+                const postElement = document.createElement('div');
+                postElement.className = 'post-item';
+                postElement.innerHTML = `
+                    <div class="post-header">
+                        <div>
+                            <span class="post-author">👤 ${post.author}</span>
+                            <span style="margin-left: 10px;">${post.date}</span>
+                        </div>
+                        <button class="delete-btn" onclick="deletePost(${post.id})">삭제</button>
+                    </div>
+                    <div class="post-body">${post.content}</div>
+                    
+                    <div class="comment-section">
+                        <div class="comment-list">${commentsHtml}</div>
+                        <div class="comment-form">
+                            <input type="text" id="cAuthor_${post.id}" placeholder="닉네임">
+                            <input type="text" id="cContent_${post.id}" placeholder="댓글 달기..." onkeypress="if(event.key === 'Enter') addComment(${post.id})">
+                            <button class="comment-btn" onclick="addComment(${post.id})">등록</button>
+                        </div>
+                    </div>
+                `;
+                board.appendChild(postElement);
+            });
+        }
+
+        function addNewPost() {
+            const author = document.getElementById('newPostAuthor').value.trim();
+            const pw = document.getElementById('newPostPw').value.trim();
+            const content = document.getElementById('newPostContent').value.trim();
+
+            if (!author || !pw || !content) {
+                alert("닉네임, 비밀번호, 내용을 모두 입력해주세요!");
+                return;
+            }
+            if (pw.length !== 4 || isNaN(pw)) {
+                alert("비밀번호는 숫자 4자리로 설정해주세요!");
+                return;
+            }
+
+            const now = new Date();
+            const dateStr = `${now.getFullYear()}. ${now.getMonth()+1}. ${now.getDate()}. ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+
+            communityPosts.unshift({
+                id: postIdCounter++,
+                author: author,
+                password: pw, // 입력한 비밀번호 저장
+                date: dateStr,
+                content: content,
+                comments: []
+            });
+
+            document.getElementById('newPostAuthor').value = '';
+            document.getElementById('newPostPw').value = '';
+            document.getElementById('newPostContent').value = '';
+            renderBoard();
+        }
+
+        // 비밀번호 확인 및 글 삭제 기능
+        function deletePost(postId) {
+            const postIndex = communityPosts.findIndex(p => p.id === postId);
+            if (postIndex === -1) return;
+
+            const post = communityPosts[postIndex];
+            const inputPw = prompt("글을 삭제하려면 설정하신 비밀번호 4자리를 입력하세요.");
+            
+            if (inputPw === null) return; // 취소 버튼을 누른 경우
+
+            if (inputPw === post.password) {
+                communityPosts.splice(postIndex, 1);
+                renderBoard();
+                alert("게시글이 삭제되었습니다.");
+            } else {
+                alert("비밀번호가 일치하지 않습니다.");
+            }
+        }
+
+        function addComment(postId) {
+            const author = document.getElementById(`cAuthor_${postId}`).value.trim();
+            const content = document.getElementById(`cContent_${postId}`).value.trim();
+
+            if (!author || !content) {
+                alert("닉네임과 댓글 내용을 모두 입력해주세요!");
+                return;
+            }
+
+            const targetPost = communityPosts.find(p => p.id === postId);
+            if (targetPost) {
+                targetPost.comments.push({
+                    author: author,
+                    content: content
+                });
+                renderBoard(); 
+            }
+        }
+
+        // --- 레시피 랜덤 추천 로직 (30개) ---
+        const recipes = [
+            { title: "초간단 간장 계란밥 🥚", info: "난이도: 아주 쉬움 | 소요시간: 5분", link: "https://m.10000recipe.com/recipe/list.html?q=간장계란밥" },
+            { title: "남은 찬밥으로 계란죽 🥣", info: "난이도: 아주 쉬움 | 소요시간: 10분", link: "https://m.10000recipe.com/recipe/list.html?q=계란죽" },
+            { title: "전자레인지 계란찜 🍲", info: "난이도: 아주 쉬움 | 소요시간: 5분", link: "https://m.10000recipe.com/recipe/list.html?q=전자레인지계란찜" },
+            { title: "폭신폭신 계란말이 🍳", info: "난이도: 초급 | 소요시간: 15분", link: "https://m.10000recipe.com/recipe/list.html?q=계란말이" },
+            { title: "명란 마요 비빔밥 🍚", info: "난이도: 아주 쉬움 | 소요시간: 5분", link: "https://m.10000recipe.com/recipe/list.html?q=명란마요비빔밥" },
+            { title: "영양 만점 부추 비빔밥 🥗", info: "난이도: 초급 | 소요시간: 10분", link: "https://m.10000recipe.com/recipe/list.html?q=부추비빔밥" },
+            { title: "스팸 김치 볶음밥 🥓", info: "난이도: 초급 | 소요시간: 15분", link: "https://m.10000recipe.com/recipe/list.html?q=스팸김치볶음밥" },
+            { title: "단짠단짠 스팸 마요 덮밥 🥓", info: "난이도: 초급 | 소요시간: 15분", link: "https://m.10000recipe.com/recipe/list.html?q=스팸마요덮밥" },
+            { title: "고소한 참치마요 덮밥 🐟", info: "난이도: 초급 | 소요시간: 10분", link: "https://m.10000recipe.com/recipe/list.html?q=참치마요덮밥" },
+            { title: "얼큰한 참치 김치찌개 🍲", info: "난이도: 초급 | 소요시간: 20분", link: "https://m.10000recipe.com/recipe/list.html?q=참치김치찌개" },
+            { title: "밥도둑 참치 쌈장 쌈밥 🥬", info: "난이도: 초급 | 소요시간: 10분", link: "https://m.10000recipe.com/recipe/list.html?q=참치쌈장" },
+            { title: "SNS 대란! 순두부 열라면 🍜", info: "난이도: 초급 | 소요시간: 10분", link: "https://m.10000recipe.com/recipe/list.html?q=순두부열라면" },
+            { title: "원팬 토마토 파스타 🍝", info: "난이도: 초급 | 소요시간: 15분", link: "https://m.10000recipe.com/recipe/list.html?q=원팬파스타" },
+            { title: "베이컨 볶음 우동 🍜", info: "난이도: 초급 | 소요시간: 15분", link: "https://m.10000recipe.com/recipe/list.html?q=베이컨볶음우동" },
+            { title: "간장 버터 비빔 우동 🧈", info: "난이도: 아주 쉬움 | 소요시간: 10분", link: "https://m.10000recipe.com/recipe/list.html?q=간장버터우동" },
+            { title: "비오는 날 바삭한 김치전 🥞", info: "난이도: 중급 | 소요시간: 20분", link: "https://m.10000recipe.com/recipe/list.html?q=김치전" },
+            { title: "식빵으로 만드는 피자 🍕", info: "난이도: 아주 쉬움 | 소요시간: 10분", link: "https://m.10000recipe.com/recipe/list.html?q=식빵피자" },
+            { title: "전자레인지 콘치즈 🌽", info: "난이도: 아주 쉬움 | 소요시간: 5분", link: "https://m.10000recipe.com/recipe/list.html?q=콘치즈" },
+            { title: "대패 삼겹살 덮밥 🥩", info: "난이도: 초급 | 소요시간: 15분", link: "https://m.10000recipe.com/recipe/list.html?q=대패삼겹살덮밥" },
+            { title: "가성비 제육볶음 🌶️", info: "난이도: 중급 | 소요시간: 20분", link: "https://m.10000recipe.com/recipe/list.html?q=제육볶음" },
+            { title: "백종원 콩나물 불고기(콩불) 🥘", info: "난이도: 중급 | 소요시간: 25분", link: "https://m.10000recipe.com/recipe/list.html?q=콩나물불고기" },
+            { title: "남은 치킨 활용! 치킨마요 덮밥 🍗", info: "난이도: 초급 | 소요시간: 10분", link: "https://m.10000recipe.com/recipe/list.html?q=치킨마요덮밥" },
+            { title: "차돌박이 된장찌개 🥘", info: "난이도: 중급 | 소요시간: 20분", link: "https://m.10000recipe.com/recipe/list.html?q=차돌된장찌개" },
+            { title: "달달한 양파 카레 🍛", info: "난이도: 초급 | 소요시간: 20분", link: "https://m.10000recipe.com/recipe/list.html?q=양파카레" },
+            { title: "간단 마파두부 덮밥 🍛", info: "난이도: 중급 | 소요시간: 20분", link: "https://m.10000recipe.com/recipe/list.html?q=마파두부" },
+            { title: "매콤달콤 소시지 야채 볶음 🌭", info: "난이도: 초급 | 소요시간: 15분", link: "https://m.10000recipe.com/recipe/list.html?q=소시지야채볶음" },
+            { title: "짭조름한 두부 조림 🥘", info: "난이도: 중급 | 소요시간: 20분", link: "https://m.10000recipe.com/recipe/list.html?q=두부조림" },
+            { title: "국민 반찬 어묵 볶음 🍢", info: "난이도: 초급 | 소요시간: 15분", link: "https://m.10000recipe.com/recipe/list.html?q=어묵볶음" },
+            { title: "간단 고추장 찌개 🍲", info: "난이도: 중급 | 소요시간: 20분", link: "https://m.10000recipe.com/recipe/list.html?q=고추장찌개" },
+            { title: "사골곰탕 팩으로 끓이는 만둣국 🥟", info: "난이도: 아주 쉬움 | 소요시간: 10분", link: "https://m.10000recipe.com/recipe/list.html?q=사골만둣국" }
+        ];
+
+        function getRandomRecipe() {
+            const randomIndex = Math.floor(Math.random() * recipes.length);
+            const selectedRecipe = recipes[randomIndex];
+            document.getElementById('randomRecipeTitle').textContent = selectedRecipe.title;
+            document.getElementById('randomRecipeInfo').textContent = selectedRecipe.info;
+            document.getElementById('randomRecipeLink').href = selectedRecipe.link;
+        }
+
+        // --- 다나와 스타일 최저가 검색 로직 ---
+        function handleKeyPress(e) {
+            if (e.key === 'Enter') searchPrice();
+        }
+
+        function searchPrice() {
+            const keyword = document.getElementById('searchInput').value;
+            if(!keyword.trim()) {
+                alert('검색어를 입력해주세요!');
+                return;
+            }
+
+            document.getElementById('searchResultArea').style.display = 'none';
+            const loadingText = document.getElementById('loadingText');
+            loadingText.style.display = 'block';
+
+            setTimeout(() => {
+                loadingText.style.display = 'none';
+                document.getElementById('resultKeyword').textContent = `'${keyword}' 통합검색 결과`;
+                
+                const listHtml = `
+                    <div class="danawa-item">
+                        <div class="danawa-thumb">[상품 이미지]</div>
+                        <div class="danawa-info">
+                            <div class="danawa-title">${keyword} (가성비 모델)</div>
+                            <div class="danawa-spec">상세스펙: 무료배송 / 베스트셀러 / 무상 AS 1년 지원 / 1인 가구 강력 추천 아이템</div>
+                        </div>
+                        <div class="danawa-prices">
+                            <div class="price-row">
+                                <span class="mall-name">11번가</span>
+                                <span class="price">34,500원</span>
+                                <a href="#" class="buy-btn" onclick="alert('실제 구현 시 11번가 구매 페이지로 이동합니다.')">사러가기</a>
+                            </div>
+                            <div class="price-row">
+                                <span class="mall-name">G마켓</span>
+                                <span class="price">35,000원</span>
+                                <a href="#" class="buy-btn" onclick="alert('실제 구현 시 G마켓 구매 페이지로 이동합니다.')">사러가기</a>
+                            </div>
+                            <div class="price-row">
+                                <span class="mall-name">쿠팡</span>
+                                <span class="price">36,200원</span>
+                                <a href="#" class="buy-btn" onclick="alert('실제 구현 시 쿠팡 구매 페이지로 이동합니다.')">사러가기</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="danawa-item">
+                        <div class="danawa-thumb">[상품 이미지]</div>
+                        <div class="danawa-info">
+                            <div class="danawa-title">${keyword} (프리미엄 모델)</div>
+                            <div class="danawa-spec">상세스펙: 당일배송 / 최신형 모델 / 에너지 효율 1등급 / 고급 소재 사용</div>
+                        </div>
+                        <div class="danawa-prices">
+                            <div class="price-row">
+                                <span class="mall-name">네이버쇼핑</span>
+                                <span class="price">52,000원</span>
+                                <a href="#" class="buy-btn" onclick="alert('실제 구현 시 네이버쇼핑 구매 페이지로 이동합니다.')">사러가기</a>
+                            </div>
+                            <div class="price-row">
+                                <span class="mall-name">SSG닷컴</span>
+                                <span class="price">53,500원</span>
+                                <a href="#" class="buy-btn" onclick="alert('실제 구현 시 SSG닷컴 구매 페이지로 이동합니다.')">사러가기</a>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                document.getElementById('mockResultList').innerHTML = listHtml;
+                document.getElementById('searchResultArea').style.display = 'block';
+                
+            }, 1000); 
+        }
+
+        // --- 시뮬레이터 입력창 동적 변경 로직 ---
+        function updateInputUI() {
+            const item = document.getElementById('itemSelect').value;
+            const dynamicLabel = document.getElementById('dynamicLabel');
+            const freqInput = document.getElementById('freqInput');
+            
+            if (item === 'rice') {
+                dynamicLabel.textContent = "1주일 기준 집에서 먹는 끼니 (회)";
+                freqInput.value = 7;
+            } else if (item === 'water') {
+                dynamicLabel.textContent = "하루에 마시는 500ml 생수 (병)";
+                freqInput.value = 4;
+            }
+        }
+
+        // --- 시뮬레이터 연산 로직 ---
+        let myChart = null;
+
+        function calculate() {
+            const item = document.getElementById('itemSelect').value;
+            const freqValue = parseInt(document.getElementById('freqInput').value) || 0; 
+            
+            const labels = ['1개월', '2개월', '3개월', '4개월', '5개월', '6개월', '7개월', '8개월', '9개월', '10개월', '11개월', '12개월'];
+            let dataA = []; 
+            let dataB = []; 
+            let resultMessage = "";
+
+            if (item === 'rice') {
+                const deviceCost = 35000;
+                const costPerMealA = 300;
+                const costPerMealB = 1200;
+                let breakEvenMonth = -1;
+                
+                for(let i=1; i<=12; i++) {
+                    const totalMeals = freqValue * 4 * i; 
+                    const costA = deviceCost + (costPerMealA * totalMeals);
+                    const costB = costPerMealB * totalMeals;
+                    dataA.push(costA);
+                    dataB.push(costB);
+                    
+                    if (breakEvenMonth === -1 && costA < costB) {
+                        breakEvenMonth = i;
+                    }
+                }
+                
+                if (breakEvenMonth !== -1) {
+                    resultMessage = `💡 분석 결과: ${breakEvenMonth}개월 후부터 직접 해먹는 것이 이득!`;
+                } else {
+                    resultMessage = `💡 분석 결과: 1년 이내에는 햇반을 사먹는 것이 더 저렴합니다!`;
+                }
+                
+            } else {
+                const rentalCostPerMonth = 20000; 
+                const bottleCost = 400; 
+                let breakEvenMonth = -1;
+                
+                for(let i=1; i<=12; i++) {
+                    const costA = rentalCostPerMonth * i; 
+                    const costB = bottleCost * freqValue * 30 * i; 
+                    dataA.push(costA);
+                    dataB.push(costB);
+                    
+                    if (breakEvenMonth === -1 && costA < costB) {
+                        breakEvenMonth = i;
+                    }
+                }
+                
+                if (breakEvenMonth !== -1) {
+                    resultMessage = `💡 분석 결과: 물 소비량이 많아 ${breakEvenMonth}개월 부터 정수기 렌탈이 이득!`;
+                } else {
+                    resultMessage = `💡 분석 결과: 생수를 배달시키는 것이 더 저렴합니다!`;
+                }
+            }
+
+            document.getElementById('resultText').textContent = resultMessage;
+
+            if(myChart != null) {
+                myChart.destroy();
+            }
+
+            const ctx = document.getElementById('resultChart').getContext('2d');
+            myChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        { label: item === 'rice' ? '직접 해먹기 누적 비용' : '정수기 렌탈 누적 비용', data: dataA, borderColor: '#1a73e8', fill: false },
+                        { label: item === 'rice' ? '사먹기 누적 비용' : '생수 구매 누적 비용', data: dataB, borderColor: '#d93025', fill: false }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
